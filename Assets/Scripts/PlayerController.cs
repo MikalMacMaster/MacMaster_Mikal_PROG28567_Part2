@@ -14,6 +14,20 @@ public class PlayerController : MonoBehaviour
     public float acceleration = 30f;
     public float deceleration = 40f;
 
+    // Vertical movement settings
+    [Header("Vertical Movement")]
+    public float apexHeight = 3f;
+    public float apexTime = 0.4f;
+
+    public float terminalSpeed = 15f;
+
+    public float coyoteTime = 0.15f;
+
+    private float coyoteCounter;
+    private bool jumpConsumed;
+
+    private bool jumpRequested;
+
     // Ground detection settings
     public Transform groundCheck;
     public Vector2 groundCheckSize = new Vector2(0.7f, 0.15f);
@@ -26,6 +40,7 @@ public class PlayerController : MonoBehaviour
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
+        rb.gravityScale = 0f;
     }
 
     void Update()
@@ -37,6 +52,11 @@ public class PlayerController : MonoBehaviour
 
         if (keyboard != null)
         {
+            if (keyboard.spaceKey.wasPressedThisFrame)
+            {
+                jumpRequested = true;
+            }
+            
             if (keyboard.aKey.isPressed ||
                 keyboard.leftArrowKey.isPressed)
             {
@@ -69,12 +89,11 @@ public class PlayerController : MonoBehaviour
         MovementUpdate(movementInput);
     }
 
-    private void MovementUpdate(Vector2 playerInput)
+    public void MovementUpdate(Vector2 playerInput)
     {
-        // Calculate the desired horizontal speed
+        // Horizontal movement
         float targetSpeed = playerInput.x * moveSpeed;
 
-        // Choose acceleration or deceleration
         float currentAcceleration = acceleration;
 
         if (playerInput.x == 0f)
@@ -82,18 +101,44 @@ public class PlayerController : MonoBehaviour
             currentAcceleration = deceleration;
         }
 
-        // Gradually change horizontal velocity
-        float newSpeed = Mathf.MoveTowards(
-            rb.linearVelocity.x,
-            targetSpeed,
-            currentAcceleration * Time.fixedDeltaTime
-        );
+        float newSpeed = Mathf.MoveTowards(rb.linearVelocity.x, targetSpeed, currentAcceleration * Time.fixedDeltaTime);
 
-        // Apply horizontal movement without changing gravity
-        rb.linearVelocity = new Vector2(
-            newSpeed,
-            rb.linearVelocity.y
-        );
+        // Calculate custom gravity and jump speed
+        float gravity = (2f * apexHeight) / (apexTime * apexTime);
+
+        float jumpSpeed = (2f * apexHeight) / apexTime;
+
+        float verticalSpeed = rb.linearVelocity.y;
+
+        // Apply custom gravity
+        verticalSpeed -= gravity * Time.fixedDeltaTime;
+
+        // Limit maximum falling speed
+        verticalSpeed = Mathf.Max(verticalSpeed, -terminalSpeed);
+
+        // Update coyote time
+        if (IsGrounded() && rb.linearVelocity.y <= 0f)
+        {
+            coyoteCounter = coyoteTime;
+            jumpConsumed = false;
+        }
+        else
+        {
+            coyoteCounter -= Time.fixedDeltaTime;
+        }
+
+        // Allow jumping during the coyote time window
+        if (jumpRequested && coyoteCounter > 0f && !jumpConsumed)
+        {
+            verticalSpeed = jumpSpeed;
+            coyoteCounter = 0f;
+            jumpConsumed = true;
+        }
+
+        jumpRequested = false;
+
+        // Apply horizontal and vertical movement
+        rb.linearVelocity = new Vector2(newSpeed, verticalSpeed);
     }
 
    
