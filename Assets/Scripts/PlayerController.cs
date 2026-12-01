@@ -1,4 +1,5 @@
 
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -8,6 +9,13 @@ public class PlayerController : MonoBehaviour
     {
         left, right
     }
+
+    public enum PlayerState
+    {
+        idle, walking, jumping, dead
+    }
+
+    public Action OnStateChanged;
 
     // Movement settings
     public float moveSpeed = 6f;
@@ -37,6 +45,8 @@ public class PlayerController : MonoBehaviour
     private Vector2 movementInput;
     private FacingDirection facingDirection = FacingDirection.right;
 
+    public PlayerState CurrentState { get; private set; } = PlayerState.idle;
+
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -45,6 +55,8 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
+        if (CurrentState == PlayerState.dead) return;
+
         Vector2 playerInput = new Vector2();
 
         // Read keyboard input using the new Input System
@@ -68,6 +80,14 @@ public class PlayerController : MonoBehaviour
             {
                 playerInput.x += 1f;
             }
+
+            if (IsGrounded() && playerInput.x != 0 && CurrentState != PlayerState.walking)
+                ChangeState(PlayerState.walking);
+            else if (IsGrounded() && CurrentState != PlayerState.idle)
+                ChangeState(PlayerState.idle);
+            else
+                ChangeState(PlayerState.jumping);
+
         }
 
         // Store input for the physics update
@@ -161,11 +181,18 @@ public class PlayerController : MonoBehaviour
     public bool IsWalking()
     {
         return Mathf.Abs(rb.linearVelocity.x) > 0.1f;
+        return CurrentState == PlayerState.walking;
     }
 
     public FacingDirection GetFacingDirection()
     {
         return facingDirection;
+    }
+
+    private void ChangeState(PlayerState newState)
+    {
+            CurrentState = newState;
+            OnStateChanged?.Invoke();
     }
 
     // Display the ground detection area in the Scene view
